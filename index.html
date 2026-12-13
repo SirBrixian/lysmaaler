@@ -344,6 +344,8 @@ const D65 = cctDuv(0.3127, 0.3290);
 // ---------- kamera ----------
 const video = $('#video'), cv = $('#cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
 let track = null, caps = {}, expOn = false, wbOn = false, lockedK = null;
+const dbg = { errs: [], why: [] };
+const errTxt = e => (e && (e.name + ': ' + (e.message || e.constraint || ''))) || String(e);
 const exp = { t: 167, iso: 100 }; // t i Chrome-enheder (100 µs)
 let settle = 0, hold = false, wakeLock = null;
 const evBuf = [], colBuf = [];
@@ -362,9 +364,9 @@ function constraintSet(useExp, useWB) {
   return a;
 }
 async function applyAll() {
-  try { await track.applyConstraints({ advanced: [constraintSet(expOn, wbOn)] }); return; } catch (e) {}
-  if (wbOn) { try { await track.applyConstraints({ advanced: [constraintSet(false, true)] }); } catch (e) { wbOn = false; } }
-  if (expOn) { try { await track.applyConstraints({ advanced: [constraintSet(true, wbOn)] }); } catch (e) { expOn = false; } }
+  try { await track.applyConstraints({ advanced: [constraintSet(expOn, wbOn)] }); return; } catch (e) { dbg.errs.push('samlet: ' + errTxt(e)); }
+  if (wbOn) { try { await track.applyConstraints({ advanced: [constraintSet(false, true)] }); } catch (e) { dbg.errs.push('WB: ' + errTxt(e)); wbOn = false; dbg.why.push('WB afvist'); } }
+  if (expOn) { try { await track.applyConstraints({ advanced: [constraintSet(true, wbOn)] }); } catch (e) { dbg.errs.push('eksp: ' + errTxt(e)); expOn = false; dbg.why.push('eksp afvist'); } }
 }
 
 async function startCamera() {
@@ -376,14 +378,15 @@ async function startCamera() {
   await sleep(700);
   caps = track.getCapabilities ? track.getCapabilities() : {};
   expOn = !!(caps.exposureMode && caps.exposureMode.includes('manual') && caps.exposureTime && caps.iso);
+  if (!expOn) dbg.why.push('eksp mangler i capabilities: ' + ['exposureMode', 'exposureTime', 'iso'].filter(k => !caps[k] || (k === 'exposureMode' && !caps[k].includes('manual'))).join(', '));
   wbOn = !!(caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature);
   if (wbOn) lockedK = clampStep(cfg.wbK, caps.colorTemperature);
   if (expOn) { exp.t = clampStep(167, caps.exposureTime); exp.iso = clampStep(100, caps.iso); }
   await applyAll();
   await sleep(300);
   const s = track.getSettings();
-  if (wbOn && s.whiteBalanceMode && s.whiteBalanceMode !== 'manual') wbOn = false;
-  if (expOn && s.exposureMode && s.exposureMode !== 'manual') expOn = false;
+  if (wbOn && s.whiteBalanceMode && s.whiteBalanceMode !== 'manual') { wbOn = false; dbg.why.push('settings: whiteBalanceMode=' + s.whiteBalanceMode); }
+  if (expOn && s.exposureMode && s.exposureMode !== 'manual') { expOn = false; dbg.why.push('settings: exposureMode=' + s.exposureMode); }
   settle = 5;
   updateStatus(); updateCalInfo(); renderDiag(); render();
   requestWake();
@@ -577,7 +580,12 @@ function renderDiag() {
     `Hvidbalance: ${(c.whiteBalanceMode || []).join(', ') || 'ikke understøttet'}`,
     `Farvetemp.: ${rng(c.colorTemperature)}`,
     `Nu: ${s.exposureMode || '?'} ${s.exposureTime ? fmtShutter(s.exposureTime / 10000) : ''} ISO ${s.iso || '?'} · WB ${s.whiteBalanceMode || '?'} ${s.colorTemperature || ''}`,
-    `Rå EV: ${cur.rawEV != null ? cur.rawEV.toFixed(2) : '–'} · rå mired: ${cur.rawMired != null ? cur.rawMired.toFixed(1) : '–'}`
+    `Rå EV: ${cur.rawEV != null ? cur.rawEV.toFixed(2) : '–'} · rå mired: ${cur.rawMired != null ? cur.rawMired.toFixed(1) : '–'}`,
+    `Slået fra fordi: ${dbg.why.join(' | ') || '–'}`,
+    `Fejl: ${dbg.errs.join(' | ') || '–'}`,
+    `Chrome: ${(navigator.userAgent.match(/Chrome\/[\d.]+/) || ['?'])[0]}`,
+    `Caps: ${JSON.stringify(caps, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v)}`,
+    `Settings: ${JSON.stringify(s, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v)}`
   ].join('\n');
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
