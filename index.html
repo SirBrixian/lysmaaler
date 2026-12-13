@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0c0b0a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Lysmåler</title>
+<style>
+:root{
+  --bg:#0c0b0a;--panel:#151412;--panel2:#1c1a17;--line:#2a2722;--txt:#efe9df;--dim:#8d857a;--faint:#57514a;
+  --acc:#f5a524;--accdim:#6b4a14;--ok:#86c66f;--bad:#ef5f50;
+  --num:ui-monospace,"SF Mono","Roboto Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 18px);max-width:520px;margin:0 auto}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+button{font:inherit;color:var(--txt);background:none;border:0;padding:0;cursor:pointer}
+
+/* top */
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.brand{flex:1;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:.01em}
+.brand i{width:14px;height:14px;border-radius:50%;border:2px solid var(--acc);position:relative}
+.brand i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--acc)}
+.stat{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);letter-spacing:.06em}
+.stat b{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.stat.on b{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.stat.off b{background:var(--bad)}
+.gear{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line)}
+.gear svg{width:18px;height:18px;stroke:var(--dim)}
+
+/* søger */
+.vf{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line)}
+.vf video{width:100%;height:100%;object-fit:cover;display:block}
+.vf .shade{position:absolute;inset:0;pointer-events:none}
+.ret{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;
+     border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 0 2000px rgba(0,0,0,.28);transition:width .25s,height .25s,border-color .2s}
+.ret::before,.ret::after{content:"";position:absolute;left:50%;top:50%;background:rgba(255,255,255,.9)}
+.ret::before{width:10px;height:1.5px;transform:translate(-50%,-50%)}
+.ret::after{width:1.5px;height:10px;transform:translate(-50%,-50%)}
+.ret.clip{border-color:var(--bad)}
+.vf .pill{position:absolute;top:10px;left:10px;display:flex;background:rgba(12,11,10,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:99px;padding:3px;border:1px solid rgba(255,255,255,.08)}
+.vf .pill button{font-size:12px;padding:6px 11px;border-radius:99px;color:#bdb5a9}
+.vf .pill button.sel{background:var(--acc);color:#1b1205;font-weight:600}
+.vf .ico{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:rgba(12,11,10,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;border:1px solid rgba(255,255,255,.08)}
+.vf .ico svg{width:18px;height:18px;stroke:#d8d0c4;fill:none;stroke-width:1.6}
+.vf .meta{position:absolute;left:10px;bottom:10px;font-size:11px;color:#d8d0c4;background:rgba(12,11,10,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:5px 9px;border-radius:8px}
+.vf .holdbtn{position:absolute;right:10px;bottom:10px;font-size:12px;font-weight:600;letter-spacing:.08em;padding:7px 13px;border-radius:99px;background:rgba(12,11,10,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);color:#d8d0c4}
+.vf .holdbtn.on{background:var(--acc);color:#1b1205;border-color:var(--acc)}
+.vf .hint{position:absolute;left:50%;top:calc(50% + 22%);transform:translateX(-50%);font-size:12px;color:#e6dfd4;background:rgba(12,11,10,.7);padding:5px 10px;border-radius:8px;white-space:nowrap;transition:opacity .3s}
+
+/* aflæsninger */
+.reads{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px 14px 14px}
+.lbl{font-size:10.5px;letter-spacing:.12em;color:var(--dim);display:flex;justify-content:space-between}
+.big{font-size:38px;font-weight:600;line-height:1.05;margin-top:6px;white-space:nowrap}
+.big small{font-size:16px;color:var(--dim);font-weight:500;margin-left:3px}
+.sub{font-size:12.5px;color:var(--dim);margin-top:2px;min-height:17px}
+.scale{position:relative;height:22px;margin-top:10px}
+.scale .bar{position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px}
+.scale .mk{position:absolute;top:1px;width:3px;height:16px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--panel);transform:translateX(-50%);transition:left .35s cubic-bezier(.2,.8,.2,1);left:50%;opacity:0}
+.scale .tk{position:absolute;top:15px;font-size:9px;color:var(--faint);transform:translateX(-50%)}
+.evbar{background:linear-gradient(90deg,#1d1b18,#3a342b 40%,#8a7655 75%,#e9d6ad)}
+.kbar{background:linear-gradient(90deg,#ff7a12 0%,#ffa64d 20%,#ffd2a1 45%,#fff3e3 62%,#eef0ff 75%,#c4d4ff 100%)}
+.dbar{background:linear-gradient(90deg,#d65bc4,#3a3330 45%,#3a3330 55%,#5fc45a)}
+.mired{display:flex;gap:6px;margin-top:10px}
+.mired div{flex:1;background:var(--panel2);border-radius:10px;padding:6px 8px;font-size:11px;color:var(--dim)}
+.mired b{display:block;font-size:14px;color:var(--txt);font-weight:600;margin-top:1px}
+
+/* eksponering */
+.expo{margin-top:10px}
+.result{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:6px}
+.result .big{font-size:30px}
+.result .r2{font-size:12.5px;color:var(--dim);text-align:right}
+.meter{position:relative;height:30px;margin:10px 4px 4px}
+.meter .ln{position:absolute;left:0;right:0;top:9px;height:1px;background:var(--line)}
+.meter .t{position:absolute;top:4px;width:1px;height:11px;background:var(--faint);transform:translateX(-50%)}
+.meter .t.m{height:6px;top:6.5px}
+.meter .t.z{background:var(--txt);height:14px;top:2px;width:2px}
+.meter .n{position:absolute;top:19px;font-size:9px;color:var(--faint);transform:translateX(-50%)}
+.meter .ndl{position:absolute;top:0;width:10px;height:10px;transform:translateX(-50%);transition:left .35s cubic-bezier(.2,.8,.2,1);left:50%;opacity:0}
+.meter .ndl::before{content:"";position:absolute;left:0;top:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid var(--acc)}
+.dials{margin-top:8px;border-top:1px solid var(--line)}
+.dialrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);height:52px}
+.dialrow:last-child{border-bottom:0}
+.dialrow .dl{width:52px;font-size:10.5px;letter-spacing:.12em;color:var(--dim);flex:none}
+.dial{width:100%;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:52px;
+      -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.dial::-webkit-scrollbar{display:none}
+.dial .trk{display:flex;align-items:center;height:100%;width:max-content}
+.dial .it{flex:none;scroll-snap-align:center;padding:0 11px;font-family:var(--num);font-size:15px;color:var(--faint);transition:color .15s,transform .15s}
+.dial .it.sel{color:var(--txt);font-weight:600;transform:scale(1.18)}
+.dialwrap{flex:1;position:relative;min-width:0}
+.dialwrap::after{content:"";position:absolute;left:50%;bottom:4px;width:18px;height:2px;border-radius:1px;background:var(--acc);transform:translateX(-50%);pointer-events:none}
+
+.warn{display:none;gap:9px;align-items:flex-start;margin-top:10px;background:#231512;border:1px solid #4a2620;color:#f1b3a9;border-radius:14px;padding:10px 12px;font-size:12.5px}
+.warn.show{display:flex}
+.warn.soft{background:#211c12;border-color:#4a3a1b;color:#e9cf9c}
+.warn svg{flex:none;width:16px;height:16px;margin-top:1px}
+
+/* start */
+#start{position:fixed;inset:0;z-index:20;background:radial-gradient(120% 70% at 50% 0%,#2a1d0a 0%,var(--bg) 60%);display:flex;flex-direction:column;justify-content:center;padding:32px 28px calc(env(safe-area-inset-bottom) + 32px)}
+#start .logo{width:84px;height:84px;border-radius:24px;background:#16130f;border:1px solid var(--line);display:grid;place-items:center;margin-bottom:22px}
+#start .logo i{width:42px;height:42px;border-radius:50%;border:4px solid var(--acc);position:relative}
+#start .logo i::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--acc)}
+#start h1{font-size:30px;margin:0 0 6px;font-weight:650;letter-spacing:-.01em}
+#start .lead{color:var(--dim);margin:0 0 26px;font-size:15px}
+.tips{display:flex;flex-direction:column;gap:14px;margin-bottom:30px}
+.tip{display:flex;gap:12px;align-items:flex-start}
+.tip span{flex:none;width:28px;height:28px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--acc);font-weight:700}
+.tip p{margin:3px 0 0;font-size:13.5px;color:#cfc7bb}
+.tip b{color:var(--txt);font-weight:600}
+.cta{background:var(--acc);color:#1b1205;font-weight:650;font-size:16px;border-radius:16px;padding:16px;width:100%}
+#startErr{color:var(--bad);font-size:13px;margin-top:12px;min-height:18px}
+
+/* ark */
+.sheet{position:fixed;inset:0;z-index:30;pointer-events:none;visibility:hidden;transition:visibility 0s .3s}
+.sheet.show{visibility:visible;transition:none}
+.sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .25s}
+.sheet .sh{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#121110;border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+  padding:8px 16px calc(env(safe-area-inset-bottom) + 20px);transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-width:520px;margin:0 auto}
+.sheet.show{pointer-events:auto}.sheet.show .bd{opacity:1}.sheet.show .sh{transform:none}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.sh h2{font-size:18px;margin:0 0 4px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;margin-top:12px}
+.sec h3{margin:0 0 4px;font-size:14px}
+.sec p{margin:0 0 10px;font-size:12.5px;color:var(--dim)}
+.f{display:flex;gap:8px;margin-bottom:8px}
+.f label{flex:1;font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
+.f input{display:block;width:100%;margin-top:4px;font:15px var(--num);color:var(--txt);background:#0e0d0c;border:1px solid var(--line);border-radius:10px;padding:10px;user-select:text}
+.f input:focus{outline:none;border-color:var(--accdim)}
+.btns{display:flex;gap:8px}
+.btn{flex:1;border-radius:12px;padding:11px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#1b1205;font-weight:600}
+.state{font-size:12px;color:var(--dim);margin-top:8px}
+.state b{color:var(--ok);font-weight:600}
+.or{font-size:11px;color:var(--faint);margin:2px 0 6px;letter-spacing:.06em}
+pre{margin:0;font:11px/1.5 var(--num);color:var(--dim);white-space:pre-wrap;user-select:text}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,20px);background:#f3ecdf;color:#1b1205;font-size:13px;font-weight:600;padding:9px 14px;border-radius:99px;opacity:0;transition:.25s;z-index:40;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div id="start">
+  <div class="logo"><i></i></div>
+  <h1>Lysmåler</h1>
+  <p class="lead">Lys i EV og lux. Farvetemperatur i Kelvin. Med telefonens bagkamera.</p>
+  <div class="tips">
+    <div class="tip"><span>1</span><p><b>Reflekteret.</b> Sigt på et gråkort eller hudtone i motivet.</p></div>
+    <div class="tip"><span>2</span><p><b>Indfald.</b> Læg hvidt papir eller en diffuser over linsen og ret telefonen mod lyset.</p></div>
+    <div class="tip"><span>3</span><p><b>Kelvin.</b> Sigt på et hvidt kort i lyset. Kalibrér én gang mod en kendt kilde.</p></div>
+  </div>
+  <button class="cta" id="startBtn">Start kamera</button>
+  <div id="startErr"></div>
+</div>
+
+<div class="top">
+  <div class="brand"><i></i>Lysmåler</div>
+  <div class="stat" id="stExp"><b></b>EKSP</div>
+  <div class="stat" id="stWB"><b></b>WB</div>
+  <button class="gear" id="openSettings" aria-label="Indstillinger">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</div>
+
+<div class="vf" id="vf">
+  <video id="video" playsinline muted></video>
+  <div class="ret" id="ret"></div>
+  <div class="pill" id="modeSeg">
+    <button data-mode="refl">Reflekteret</button>
+    <button data-mode="inc">Indfald</button>
+  </div>
+  <button class="ico" id="spotBtn" aria-label="Spotstørrelse">
+    <svg viewBox="0 0 24 24" id="spotIco"><circle cx="12" cy="12" r="4"/><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+  </button>
+  <div class="meta num" id="meta">–</div>
+  <button class="holdbtn" id="hold">HOLD</button>
+  <div class="hint" id="hint">Sigt på et gråkort</div>
+</div>
+
+<div class="reads">
+  <div class="panel">
+    <div class="lbl"><span>LYS</span><span>ISO 100</span></div>
+    <div class="big num" id="ev">–</div>
+    <div class="sub num" id="evSub">&nbsp;</div>
+    <div class="scale">
+      <div class="bar evbar"></div>
+      <div class="tk" style="left:0%">0</div><div class="tk" style="left:50%">10</div><div class="tk" style="left:100%">20</div>
+      <div class="mk" id="evMk"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="lbl"><span>KELVIN</span><span id="duvLbl"></span></div>
+    <div class="big num" id="kelvin">–</div>
+    <div class="sub num" id="duv">&nbsp;</div>
+    <div class="scale">
+      <div class="bar kbar"></div>
+      <div class="tk" style="left:0%">2k</div><div class="tk" id="t32">3.2k</div><div class="tk" id="t56">5.6k</div><div class="tk" style="left:100%">10k</div>
+      <div class="mk" id="kMk"></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:10px;padding-bottom:10px">
+  <div class="lbl"><span>GRØN / MAGENTA</span><span>MIRED-SKIFT</span></div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <div class="scale" style="flex:1;margin-top:8px">
+      <div class="bar dbar"></div>
+      <div class="tk" style="left:0%">M</div><div class="tk" style="left:50%">0</div><div class="tk" style="left:100%">G</div>
+      <div class="mk" id="dMk"></div>
+    </div>
+    <div class="mired" style="flex:1.3;margin-top:4px">
+      <div>→ 5600 K<b class="num" id="m56">–</b></div>
+      <div>→ 3200 K<b class="num" id="m32">–</b></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel expo">
+  <div class="lbl"><span>EKSPONERING</span><span id="expoLbl"></span></div>
+  <div class="result">
+    <div class="big num" id="oMain">–</div>
+    <div class="r2 num" id="oAlt"></div>
+  </div>
+  <div class="meter" id="meter"><div class="ln"></div><div class="ndl" id="ndl"></div></div>
+  <div class="dials">
+    <div class="dialrow"><div class="dl">ISO</div><div class="dialwrap"><div class="dial" id="dIso"><div class="trk"></div></div></div></div>
+    <div class="dialrow"><div class="dl">LUKKER</div><div class="dialwrap"><div class="dial" id="dSh"><div class="trk"></div></div></div></div>
+    <div class="dialrow"><div class="dl">BLÆNDE</div><div class="dialwrap"><div class="dial" id="dAp"><div class="trk"></div></div></div></div>
+  </div>
+</div>
+
+<div class="warn" id="warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div id="warnTxt"></div></div>
+
+<div class="sheet" id="settings">
+  <div class="bd" id="sheetBd"></div>
+  <div class="sh">
+    <div class="grab"></div>
+    <h2>Kalibrering</h2>
+
+    <div class="sec">
+      <h3>Lys · <span id="calModeName"></span></h3>
+      <p>Mål samme sted med din lysmåler eller dit kamera, og skriv den korrekte værdi. Gemmes separat for reflekteret og indfald.</p>
+      <div class="f"><label>KORREKT EV VED ISO 100<input id="calEV" type="text" inputmode="decimal" placeholder="fx 9,7"></label></div>
+      <div class="or">ELLER FRA KAMERA MED KORREKT EKSPONERING</div>
+      <div class="f">
+        <label>ISO<input id="cISO" type="text" inputmode="numeric" placeholder="100"></label>
+        <label>LUKKER 1/x<input id="cT" type="text" inputmode="decimal" placeholder="50"></label>
+        <label>BLÆNDE f/<input id="cN" type="text" inputmode="decimal" placeholder="2,8"></label>
+      </div>
+      <div class="btns"><button class="btn p" id="calEVBtn">Kalibrér lys</button><button class="btn" id="resetEV">Nulstil</button></div>
+      <div class="state num" id="evCalInfo"></div>
+    </div>
+
+    <div class="sec">
+      <h3>Farve</h3>
+      <p>Sigt på et hvidt eller gråt kort i lyset fra en kendt kilde og tryk Tilføj. To punkter, fx 3200 K og 5600 K, giver bedst resultat over hele skalaen.</p>
+      <div class="f">
+        <label>KORREKT KELVIN<input id="calK" type="text" inputmode="numeric" placeholder="5600"></label>
+        <label>KORREKT DUV<input id="calDuv" type="text" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <div class="btns"><button class="btn p" id="calKBtn">Tilføj punkt</button><button class="btn" id="resetK">Nulstil</button></div>
+      <div class="state num" id="kCalInfo"></div>
+    </div>
+
+    <div class="sec">
+      <h3>Kameraets låste hvidbalance</h3>
+      <p>Den faste værdi kameraet låses på under måling. Skifter du den, skal farven kalibreres igen.</p>
+      <div class="f"><label>KELVIN<input id="wbK" type="text" inputmode="numeric"></label></div>
+    </div>
+
+    <div class="sec">
+      <h3>Diagnostik</h3>
+      <pre id="diag">–</pre>
+    </div>
+    <div class="btns" style="margin-top:14px"><button class="btn" id="closeSettings">Luk</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<canvas id="cv" style="display:none"></canvas>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log2 = Math.log2;
+const pnum = v => parseFloat(String(v).trim().replace(',', '.'));
+
+// ---------- lager ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lm_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lm_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const cfg = Object.assign({
+  mode: 'refl', iso: 800, shutter: 1/50, aperture: 2.8, spot: 'small',
+  fnum: 1.8, evOff: { refl: 0, inc: 0 }, wbK: 5500, colorCal: []
+}, store.get('cfg', {}));
+const save = () => store.set('cfg', cfg);
+
+// ---------- skalaer ----------
+const ISOS = [50,64,80,100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,12800];
+const APS = [1,1.1,1.2,1.4,1.6,1.8,2,2.2,2.5,2.8,3.2,3.5,4,4.5,5,5.6,6.3,7.1,8,9,10,11,13,14,16,18,20,22];
+const SH_DEN = [8000,6400,5000,4000,3200,2500,2000,1600,1250,1000,800,640,500,400,320,250,200,160,125,120,100,80,60,50,48,40,30,25,24,20,15,13,10,8,6,5,4,3];
+const SH_SEC = [0.4,0.5,0.6,0.8,1,1.3,1.6,2,2.5,3.2,4,5,6,8,10,13,15,20,25,30];
+const SHUTTERS = SH_DEN.map(d => ({ t: 1/d, l: '1/' + d })).concat(SH_SEC.map(s => ({ t: s, l: String(s).replace('.', ',') + '"' })));
+const STD_SH = SHUTTERS.filter(s => ![120,48,24].includes(Math.round(1 / s.t)));
+const nearest = (arr, v, f) => arr.reduce((b, x) => Math.abs(log2(f(x)) - log2(v)) < Math.abs(log2(f(b)) - log2(v)) ? x : b);
+const fmtShutter = t => nearest(STD_SH, t, x => x.t).l;
+const fmtAp = n => 'f/' + String(nearest(APS, n, x => x)).replace('.', ',');
+const fmtNum = (v, d = 0) => v.toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtNum(Math.abs(v), d);
+
+// ---------- farvematematik ----------
+const LIN = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function uv(x, y) { const d = -2 * x + 12 * y + 3; return [4 * x / d, 6 * y / d]; }
+function planckXY(T) { // Kim et al. 2002, gyldig 1667–25000 K
+  T = Math.min(25000, Math.max(1667, T));
+  const t1 = 1e3 / T, t2 = 1e6 / (T * T), t3 = 1e9 / (T * T * T);
+  const x = T <= 4000
+    ? -0.2661239 * t3 - 0.2343589 * t2 + 0.8776956 * t1 + 0.179910
+    : -3.0258469 * t3 + 2.1070379 * t2 + 0.2226347 * t1 + 0.240390;
+  let y;
+  if (T <= 2222) y = -1.1063814 * x ** 3 - 1.34811020 * x ** 2 + 2.18555832 * x - 0.20219683;
+  else if (T <= 4000) y = -0.9549476 * x ** 3 - 1.37418593 * x ** 2 + 2.09137015 * x - 0.16748867;
+  else y = 3.0817580 * x ** 3 - 5.87338670 * x ** 2 + 3.75112997 * x - 0.37001483;
+  return [x, y];
+}
+function cctDuv(x, y) {
+  const [u, v] = uv(x, y);
+  const dist = m => { const [pu, pv] = uv(...planckXY(1e6 / m)); return [(u - pu) ** 2 + (v - pv) ** 2, pv]; };
+  let bm = 40, best = Infinity;
+  for (let m = 40; m <= 600; m += 2) { const d = dist(m)[0]; if (d < best) { best = d; bm = m; } }
+  const lo = Math.max(40, bm - 2), hi = Math.min(600, bm + 2);
+  for (let m = lo; m <= hi; m += 0.02) { const d = dist(m)[0]; if (d < best) { best = d; bm = m; } }
+  const pv = dist(bm)[1];
+  return { mired: bm, duv: Math.sign(v - pv) * Math.sqrt(best) };
+}
+const D65 = cctDuv(0.3127, 0.3290);
+
+// ---------- kamera ----------
+const video = $('#video'), cv = $('#cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
+let track = null, caps = {}, expOn = false, wbOn = false, lockedK = null;
+const exp = { t: 167, iso: 100 }; // t i Chrome-enheder (100 µs)
+let settle = 0, hold = false, wakeLock = null;
+const evBuf = [], colBuf = [];
+const cur = { rawEV: null, rawMired: null, rawDuv: null, clip: 0 };
+
+function clampStep(v, c) {
+  if (!c) return v;
+  v = Math.min(c.max, Math.max(c.min, v));
+  if (c.step) v = c.min + Math.round((v - c.min) / c.step) * c.step;
+  return Math.min(c.max, Math.max(c.min, v));
+}
+function constraintSet(useExp, useWB) {
+  const a = {};
+  if (useWB) { a.whiteBalanceMode = 'manual'; a.colorTemperature = lockedK; }
+  if (useExp) { a.exposureMode = 'manual'; a.exposureTime = exp.t; a.iso = exp.iso; }
+  return a;
+}
+async function applyAll() {
+  try { await track.applyConstraints({ advanced: [constraintSet(expOn, wbOn)] }); return; } catch (e) {}
+  if (wbOn) { try { await track.applyConstraints({ advanced: [constraintSet(false, true)] }); } catch (e) { wbOn = false; } }
+  if (expOn) { try { await track.applyConstraints({ advanced: [constraintSet(true, wbOn)] }); } catch (e) { expOn = false; } }
+}
+
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }
+  });
+  video.srcObject = stream; await video.play();
+  track = stream.getVideoTracks()[0];
+  await sleep(700);
+  caps = track.getCapabilities ? track.getCapabilities() : {};
+  expOn = !!(caps.exposureMode && caps.exposureMode.includes('manual') && caps.exposureTime && caps.iso);
+  wbOn = !!(caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature);
+  if (wbOn) lockedK = clampStep(cfg.wbK, caps.colorTemperature);
+  if (expOn) { exp.t = clampStep(167, caps.exposureTime); exp.iso = clampStep(100, caps.iso); }
+  await applyAll();
+  await sleep(300);
+  const s = track.getSettings();
+  if (wbOn && s.whiteBalanceMode && s.whiteBalanceMode !== 'manual') wbOn = false;
+  if (expOn && s.exposureMode && s.exposureMode !== 'manual') expOn = false;
+  settle = 5;
+  updateStatus(); updateCalInfo(); renderDiag(); render();
+  requestWake();
+  setInterval(measure, 150);
+  setInterval(renderDiag, 1500);
+}
+
+async function requestWake() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    requestWake();
+    if (track && track.readyState === 'ended') location.reload();
+  }
+});
+
+// ---------- måling ----------
+async function rerange(factor) {
+  const tc = caps.exposureTime, ic = caps.iso;
+  const tPractical = Math.min(tc.max, 667); // højst 1/15 s, så målingen ikke bliver sløv
+  let t = exp.t, iso = exp.iso;
+  if (factor < 1) {
+    // mindre lys: sænk ISO først, derefter lukker
+    const isoDown = Math.max(ic.min, iso * factor);
+    t = Math.max(tc.min, t * factor / (isoDown / iso)); iso = isoDown;
+  } else {
+    // mere lys: forlæng lukker først, derefter ISO
+    t = t * factor;
+    if (t > tPractical) { iso = iso * (t / tPractical); t = tPractical; }
+  }
+  const nt = clampStep(t, tc), ni = clampStep(iso, ic);
+  if (nt === exp.t && ni === exp.iso) return false;
+  exp.t = nt; exp.iso = ni;
+  await applyAll();
+  evBuf.length = 0; settle = 4;
+  return true;
+}
+
+let busy = false;
+async function measure() {
+  if (busy || !track || video.readyState < 2 || !video.videoWidth) return;
+  busy = true;
+  try {
+    const w = 160, h = Math.round(160 * video.videoHeight / video.videoWidth);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    ctx.drawImage(video, 0, 0, w, h);
+    // spot i forhold til det synlige udsnit (søgeren er 4:3 med object-fit:cover)
+    const vfEl = $('#vf'), vfW = vfEl.clientWidth, vfH = vfEl.clientHeight;
+    const sc = Math.max(vfW / w, vfH / h);
+    const rView = Math.min(vfW, vfH) * (cfg.spot === 'small' ? 0.10 : 0.30);
+    const r = Math.max(3, Math.round(rView / sc));
+    const ret = $('#ret'); ret.style.width = ret.style.height = (2 * rView) + 'px';
+    const x0 = Math.round(w / 2 - r), y0 = Math.round(h / 2 - r);
+    const d = ctx.getImageData(x0, y0, 2 * r, 2 * r).data;
+    let n = 0, clip = 0, sR = 0, sG = 0, sB = 0, cR = 0, cG = 0, cB = 0, cn = 0, sMax = 0;
+    for (let yy = 0; yy < 2 * r; yy++) for (let xx = 0; xx < 2 * r; xx++) {
+      const dx = xx - r + 0.5, dy = yy - r + 0.5;
+      if (dx * dx + dy * dy > r * r) continue;
+      const i = (yy * 2 * r + xx) * 4, R = d[i], G = d[i + 1], B = d[i + 2];
+      const lr = LIN[R], lg = LIN[G], lb = LIN[B];
+      n++; sR += lr; sG += lg; sB += lb; sMax += Math.max(lr, lg, lb);
+      if (R >= 250 || G >= 250 || B >= 250) clip++;
+      else if (R > 3 && G > 3 && B > 3) { cR += lr; cG += lg; cB += lb; cn++; }
+    }
+    const clipFrac = clip / n, mMax = sMax / n;
+    const Y = (0.2126 * sR + 0.7152 * sG + 0.0722 * sB) / n;
+    ret.classList.toggle('clip', clipFrac > 0.02);
+
+    if (settle > 0) { settle--; return; }
+    if (hold) return;
+
+    if (expOn) {
+      let f = 1;
+      if (clipFrac > 0.02 || mMax > 0.7) f = 0.35;
+      else if (mMax < 0.03) f = Math.min(8, 0.25 / Math.max(mMax, 0.003));
+      else if (mMax < 0.08) f = 2;
+      if (f !== 1 && await rerange(f)) return;
+    }
+    cur.clip = clipFrac;
+
+    const s = track.getSettings();
+    const tSec = (s.exposureTime || exp.t) / 10000;
+    const iso = s.iso || exp.iso;
+    if (expOn && Y > 0.0005) {
+      const raw = log2(cfg.fnum * cfg.fnum / tSec) - log2(iso / 100) + log2(Y / 0.18);
+      evBuf.push(raw); if (evBuf.length > 6) evBuf.shift();
+      cur.rawEV = evBuf.reduce((a, b) => a + b, 0) / evBuf.length;
+    }
+    $('#meta').textContent = expOn ? `${fmtShutter(tSec)} · ISO ${Math.round(iso)}${wbOn ? ' · ' + lockedK + 'K' : ''}` : 'Automatik';
+
+    if (wbOn && cn > 10) {
+      const R = cR / cn, G = cG / cn, B = cB / cn;
+      const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Yc = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+      const S = X + Yc + Z;
+      if (S > 0.003) {
+        const c = cctDuv(X / S, Yc / S);
+        // kameraet gør lys på lockedK neutralt (= D65 i sRGB): flyt tilbage i mired
+        const rm = c.mired - D65.mired + 1e6 / lockedK, rd = c.duv - D65.duv;
+        colBuf.push([rm, rd]); if (colBuf.length > 6) colBuf.shift();
+        cur.rawMired = colBuf.reduce((a, b) => a + b[0], 0) / colBuf.length;
+        cur.rawDuv = colBuf.reduce((a, b) => a + b[1], 0) / colBuf.length;
+      }
+    }
+    render();
+  } finally { busy = false; }
+}
+
+function calibratedColor() {
+  if (cur.rawMired == null) return null;
+  const pts = cfg.colorCal.filter(p => p.k === lockedK);
+  let m = cur.rawMired, duv = cur.rawDuv;
+  if (pts.length >= 2 && Math.abs(pts[1].raw - pts[0].raw) > 5) {
+    const sl = (pts[1].tru - pts[0].tru) / (pts[1].raw - pts[0].raw);
+    m = pts[0].tru + sl * (cur.rawMired - pts[0].raw);
+  } else if (pts.length >= 1) {
+    const p = pts[pts.length - 1]; m = cur.rawMired + (p.tru - p.raw);
+  }
+  if (pts.length) duv = cur.rawDuv + pts.reduce((a, p) => a + (p.truDuv - p.rawDuv), 0) / pts.length;
+  m = Math.min(600, Math.max(40, m));
+  return { mired: m, kelvin: 1e6 / m, duv };
+}
+
+// ---------- visning ----------
+const pct = (v, a, b) => Math.min(100, Math.max(0, (v - a) / (b - a) * 100));
+const kPos = k => pct(500 - 1e6 / k, 0, 400); // mired-skala 2000–10000 K
+$('#t32').style.left = kPos(3200) + '%'; $('#t56').style.left = kPos(5600) + '%';
+(function buildMeter() {
+  const m = $('#meter');
+  for (let i = -9; i <= 9; i++) {
+    const t = document.createElement('div'); t.className = 't' + (i % 3 ? ' m' : '') + (i === 0 ? ' z' : '');
+    t.style.left = ((i + 9) / 18 * 100) + '%'; m.appendChild(t);
+    if (i % 3 === 0) { const n = document.createElement('div'); n.className = 'n num'; n.textContent = i === 0 ? '0' : (i > 0 ? '+' : '−') + Math.abs(i / 3); n.style.left = t.style.left; m.appendChild(n); }
+  }
+})();
+function setMk(id, p) { const e = $(id); e.style.left = p + '%'; e.style.opacity = 1; }
+
+function render() {
+  const warns = []; let soft = true;
+  if (track && !expOn) { warns.push('Kameraet tillader ikke manuel eksponering i browseren, så lyset kan ikke måles på denne telefon.'); soft = false; }
+  if (track && !wbOn) { warns.push('Kameraet tillader ikke låst hvidbalance i browseren, så Kelvin kan ikke måles på denne telefon.'); soft = false; }
+  if (expOn && cur.clip > 0.05 && exp.t <= caps.exposureTime.min && exp.iso <= caps.iso.min) { warns.push('For lyst. Uden for kameraets måleområde.'); soft = false; }
+
+  if (cur.rawEV != null) {
+    const ev = cur.rawEV + cfg.evOff[cfg.mode];
+    $('#ev').textContent = fmtNum(ev, 1);
+    $('#evSub').textContent = cfg.mode === 'inc' ? '≈ ' + fmtNum(2.5 * 2 ** ev) + ' lux' : '≈ ' + fmtNum(0.125 * 2 ** ev) + ' cd/m²';
+    setMk('#evMk', pct(ev, 0, 20));
+    const evs = ev + log2(cfg.iso / 100);
+    const diff = evs - log2(cfg.aperture ** 2 / cfg.shutter);
+    const tNeed = cfg.aperture ** 2 / 2 ** evs, nNeed = Math.sqrt(2 ** evs * cfg.shutter);
+    if (diff > 0.17) { $('#oMain').innerHTML = 'ND ' + fmtNum(diff, 1) + '<small>stop</small>'; $('#expoLbl').textContent = 'FOR MEGET LYS'; }
+    else if (diff < -0.17) { $('#oMain').innerHTML = fmtNum(-diff, 1) + '<small>stop under</small>'; $('#expoLbl').textContent = 'FOR LIDT LYS'; }
+    else { $('#oMain').innerHTML = 'Korrekt'; $('#expoLbl').textContent = ''; }
+    const ap = nNeed < 1 ? '< f/1' : nNeed > 22 ? '> f/22' : fmtAp(nNeed);
+    const sh = tNeed > 30 ? '> 30"' : fmtShutter(tNeed);
+    $('#oAlt').innerHTML = (diff > 0.17 ? 'densitet ' + fmtNum(diff * 0.3, 2) + '<br>' : '') + 'eller ' + ap + '<br>eller ' + sh;
+    setMk('#ndl', pct(Math.max(-3.2, Math.min(3.2, diff)), -3, 3));
+  }
+  const c = calibratedColor();
+  if (c) {
+    $('#kelvin').innerHTML = fmtNum(Math.round(c.kelvin / 10) * 10) + '<small>K</small>';
+    const g = c.duv > 0.002 ? 'grøn' : c.duv < -0.002 ? 'magenta' : 'neutral';
+    $('#duv').textContent = 'Duv ' + signed(c.duv, 3) + ' · ' + g;
+    setMk('#kMk', kPos(c.kelvin));
+    setMk('#dMk', pct(c.duv, -0.02, 0.02));
+    const mv = target => { const v = Math.round(1e6 / target - c.mired); return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v); };
+    $('#m56').textContent = mv(5600); $('#m32').textContent = mv(3200);
+    if (!cfg.colorCal.some(p => p.k === lockedK)) warns.push('Kelvin er ikke kalibreret endnu. Tallet er vejledende. Kalibrér under ⚙.');
+  }
+  $('#hint').style.opacity = (cur.rawEV == null && cur.rawMired == null) ? 1 : 0;
+  $('#warnTxt').innerHTML = warns.join('<br>');
+  $('#warn').classList.toggle('show', warns.length > 0);
+  $('#warn').classList.toggle('soft', soft);
+}
+
+function updateStatus() {
+  $('#stExp').className = 'stat ' + (expOn ? 'on' : 'off');
+  $('#stWB').className = 'stat ' + (wbOn ? 'on' : 'off');
+}
+function renderDiag() {
+  if (!track) return;
+  const c = caps, s = track.getSettings();
+  const rng = (o, f = x => x) => o ? `${f(o.min)} – ${f(o.max)}${o.step ? ' (trin ' + f(o.step) + ')' : ''}` : 'ikke understøttet';
+  $('#diag').textContent = [
+    `Kamera: ${track.label || '?'}`,
+    `Opløsning: ${s.width}×${s.height}`,
+    `Eksponering: ${(c.exposureMode || []).join(', ') || 'ikke understøttet'}`,
+    `Lukkertid: ${rng(c.exposureTime, v => fmtShutter(v / 10000))}`,
+    `ISO: ${rng(c.iso)}`,
+    `Hvidbalance: ${(c.whiteBalanceMode || []).join(', ') || 'ikke understøttet'}`,
+    `Farvetemp.: ${rng(c.colorTemperature)}`,
+    `Nu: ${s.exposureMode || '?'} ${s.exposureTime ? fmtShutter(s.exposureTime / 10000) : ''} ISO ${s.iso || '?'} · WB ${s.whiteBalanceMode || '?'} ${s.colorTemperature || ''}`,
+    `Rå EV: ${cur.rawEV != null ? cur.rawEV.toFixed(2) : '–'} · rå mired: ${cur.rawMired != null ? cur.rawMired.toFixed(1) : '–'}`
+  ].join('\n');
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+// ---------- drejehjul ----------
+function makeDial(el, items, value, onPick) {
+  const trk = el.querySelector('.trk');
+  trk.innerHTML = items.map((it, i) => `<div class="it" data-i="${i}">${it.l}</div>`).join('');
+  const nodes = [...trk.children];
+  let idx = Math.max(0, items.findIndex(it => Math.abs(log2(it.v) - log2(value)) < 0.01));
+  const center = i => nodes[i].offsetLeft + nodes[i].offsetWidth / 2 - el.clientWidth / 2;
+  const mark = i => nodes.forEach((n, j) => n.classList.toggle('sel', j === i));
+  const pickNearest = () => {
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    let bi = 0, bd = Infinity;
+    nodes.forEach((n, j) => { const dd = Math.abs(n.offsetLeft + n.offsetWidth / 2 - mid); if (dd < bd) { bd = dd; bi = j; } });
+    return bi;
+  };
+  let tmr, live = false;
+  const pad = () => { const p = el.clientWidth / 2 + 'px'; trk.style.paddingLeft = trk.style.paddingRight = p; };
+  el.addEventListener('pointerdown', () => live = true, { passive: true });
+  el.addEventListener('touchstart', () => live = true, { passive: true });
+  el.addEventListener('scroll', () => {
+    if (!live) return;
+    const i = pickNearest(); mark(i);
+    if (i !== idx) { idx = i; onPick(items[i].v); try { navigator.vibrate && navigator.vibrate(4); } catch (e) {} }
+    clearTimeout(tmr); tmr = setTimeout(() => el.scrollTo({ left: center(idx), behavior: 'smooth' }), 120);
+  }, { passive: true });
+  nodes.forEach((n, j) => n.addEventListener('click', () => (live = true) && el.scrollTo({ left: center(j), behavior: 'smooth' })));
+  const place = () => { pad(); el.scrollLeft = center(idx); mark(idx); };
+  requestAnimationFrame(place);
+  window.addEventListener('resize', place);
+}
+makeDial($('#dIso'), ISOS.map(v => ({ v, l: v })), cfg.iso, v => { cfg.iso = v; save(); render(); });
+makeDial($('#dSh'), SHUTTERS.filter(s => s.t <= 1).map(s => ({ v: s.t, l: s.l })), cfg.shutter, v => { cfg.shutter = v; save(); render(); });
+makeDial($('#dAp'), APS.map(v => ({ v, l: String(v).replace('.', ',') })), cfg.aperture, v => { cfg.aperture = v; save(); render(); });
+
+// ---------- kontroller ----------
+const HINTS = { refl: 'Sigt på et gråkort', inc: 'Diffuser over linsen, ret mod lyset' };
+function setMode(m) {
+  cfg.mode = m; save();
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+  $('#calModeName').textContent = m === 'inc' ? 'indfald' : 'reflekteret';
+  $('#hint').textContent = HINTS[m];
+  updateCalInfo(); render();
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+function setHold(v) { hold = v; $('#hold').classList.toggle('on', hold); $('#hold').textContent = hold ? 'HOLDT' : 'HOLD'; }
+$('#hold').onclick = e => { e.stopPropagation(); setHold(!hold); };
+$('#vf').addEventListener('click', e => { if (e.target === $('#video') || e.target === $('#ret')) setHold(!hold); });
+function setSpotIcon() { $('#spotIco').querySelector('circle').setAttribute('r', cfg.spot === 'small' ? 3 : 7); }
+$('#spotBtn').onclick = e => { e.stopPropagation(); cfg.spot = cfg.spot === 'small' ? 'large' : 'small'; save(); setSpotIcon(); evBuf.length = 0; colBuf.length = 0; toast(cfg.spot === 'small' ? 'Lille spot' : 'Stort spot'); };
+
+const sheet = $('#settings');
+$('#openSettings').onclick = () => { sheet.classList.add('show'); renderDiag(); };
+$('#closeSettings').onclick = $('#sheetBd').onclick = () => sheet.classList.remove('show');
+
+function camEV() {
+  const i = pnum($('#cISO').value), t = pnum($('#cT').value), n = pnum($('#cN').value);
+  if (i > 0 && t > 0 && n > 0) $('#calEV').value = fmtNum(log2(n * n * t) - log2(i / 100), 1);
+}
+['#cISO', '#cT', '#cN'].forEach(s => $(s).oninput = camEV);
+$('#calEVBtn').onclick = () => {
+  const v = pnum($('#calEV').value);
+  if (isNaN(v)) return toast('Skriv en EV-værdi');
+  if (cur.rawEV == null) return toast('Ingen måling endnu');
+  cfg.evOff[cfg.mode] = v - cur.rawEV; save(); updateCalInfo(); render(); toast('Lys kalibreret');
+};
+$('#resetEV').onclick = () => { cfg.evOff[cfg.mode] = 0; save(); updateCalInfo(); render(); toast('Lys nulstillet'); };
+$('#calKBtn').onclick = () => {
+  const k = pnum($('#calK').value), dv = pnum($('#calDuv').value || '0') || 0;
+  if (!(k >= 1700 && k <= 20000)) return toast('Kelvin skal være 1700–20000');
+  if (cur.rawMired == null) return toast('Ingen farvemåling endnu');
+  cfg.colorCal = cfg.colorCal.filter(p => p.k === lockedK);
+  cfg.colorCal.push({ k: lockedK, raw: cur.rawMired, rawDuv: cur.rawDuv, tru: 1e6 / k, truDuv: dv, K: k });
+  if (cfg.colorCal.length > 2) cfg.colorCal.shift();
+  save(); updateCalInfo(); render(); toast('Punkt tilføjet: ' + k + ' K');
+};
+$('#resetK').onclick = () => { cfg.colorCal = []; save(); updateCalInfo(); render(); toast('Farve nulstillet'); };
+$('#wbK').value = cfg.wbK;
+$('#wbK').onchange = async e => {
+  cfg.wbK = Math.round(pnum(e.target.value)) || 5500; save();
+  if (wbOn) { lockedK = clampStep(cfg.wbK, caps.colorTemperature); $('#wbK').value = lockedK; await applyAll(); colBuf.length = 0; settle = 4; updateCalInfo(); }
+};
+function updateCalInfo() {
+  const o = cfg.evOff[cfg.mode];
+  $('#evCalInfo').innerHTML = o ? `<b>Kalibreret</b> · korrektion ${signed(o, 2)} EV` : 'Ikke kalibreret';
+  const pts = cfg.colorCal.filter(p => p.k === lockedK);
+  $('#kCalInfo').innerHTML = pts.length ? `<b>Kalibreret</b> · ${pts.map(p => p.K + ' K').join(' og ')}` : 'Ikke kalibreret';
+}
+
+$('#startBtn').onclick = async () => {
+  $('#startBtn').textContent = 'Starter…';
+  try { await startCamera(); $('#start').style.display = 'none'; }
+  catch (e) { $('#startBtn').textContent = 'Prøv igen'; $('#startErr').textContent = 'Kameraet kunne ikke starte: ' + (e.message || e.name); }
+};
+setMode(cfg.mode); setSpotIcon();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
