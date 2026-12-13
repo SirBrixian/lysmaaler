@@ -268,7 +268,7 @@ pre{margin:0;font:11px/1.5 var(--num);color:var(--dim);white-space:pre-wrap;user
 
     <div class="sec">
       <h3>Kameraets låste hvidbalance</h3>
-      <p>Den faste værdi kameraet låses på under måling. Skifter du den, skal farven kalibreres igen.</p>
+      <p>Den faste værdi kameraet låses på under måling. Chrome låser i faste trin, så feltet viser det kameraet faktisk står på. Skifter du den, skal farven kalibreres igen.</p>
       <div class="f"><label>KELVIN<input id="wbK" type="text" inputmode="numeric"></label></div>
     </div>
 
@@ -385,13 +385,22 @@ async function startCamera() {
   await applyAll();
   await sleep(300);
   const s = track.getSettings();
-  if (wbOn && s.whiteBalanceMode && s.whiteBalanceMode !== 'manual') { wbOn = false; dbg.why.push('settings: whiteBalanceMode=' + s.whiteBalanceMode); }
-  if (expOn && s.exposureMode && s.exposureMode !== 'manual') { expOn = false; dbg.why.push('settings: exposureMode=' + s.exposureMode); }
+  // Chrome på Android melder "none" når eksponeringen er låst, og låser WB i faste trin
+  const AUTO = ['continuous', 'single-shot'];
+  if (wbOn && AUTO.includes(s.whiteBalanceMode)) { wbOn = false; dbg.why.push('settings: whiteBalanceMode=' + s.whiteBalanceMode); }
+  if (expOn && AUTO.includes(s.exposureMode)) { expOn = false; dbg.why.push('settings: exposureMode=' + s.exposureMode); }
+  syncLockedK();
   settle = 5;
   updateStatus(); updateCalInfo(); renderDiag(); render();
   requestWake();
   setInterval(measure, 150);
   setInterval(renderDiag, 1500);
+}
+
+function syncLockedK() {
+  const s = track.getSettings();
+  if (wbOn && s.colorTemperature) lockedK = Math.round(s.colorTemperature);
+  if (lockedK) $('#wbK').value = lockedK;
 }
 
 async function requestWake() {
@@ -669,7 +678,7 @@ $('#resetK').onclick = () => { cfg.colorCal = []; save(); updateCalInfo(); rende
 $('#wbK').value = cfg.wbK;
 $('#wbK').onchange = async e => {
   cfg.wbK = Math.round(pnum(e.target.value)) || 5500; save();
-  if (wbOn) { lockedK = clampStep(cfg.wbK, caps.colorTemperature); $('#wbK').value = lockedK; await applyAll(); colBuf.length = 0; settle = 4; updateCalInfo(); }
+  if (wbOn) { lockedK = clampStep(cfg.wbK, caps.colorTemperature); await applyAll(); await sleep(400); syncLockedK(); colBuf.length = 0; settle = 4; updateCalInfo(); toast('Kameraet låste på ' + lockedK + ' K'); }
 };
 function updateCalInfo() {
   const o = cfg.evOff[cfg.mode];
